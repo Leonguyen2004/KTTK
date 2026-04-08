@@ -1,0 +1,85 @@
+# ============================================================
+# InvoiceService MySQL — PVC + Deployment + Service
+# ============================================================
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: invoice-mysql-pvc
+  namespace: microservice
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: invoice-mysql
+  namespace: microservice
+  labels:
+    app: invoice-mysql
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: invoice-mysql
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: invoice-mysql
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.0
+          ports:
+            - containerPort: 3306
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: mysql-root-password
+            - name: MYSQL_DATABASE
+              value: invoice_db
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/mysql
+          readinessProbe:
+            tcpSocket:
+              port: 3306
+            initialDelaySeconds: 25
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: 3306
+            initialDelaySeconds: 60
+            periodSeconds: 15
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: invoice-mysql-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: invoice-mysql
+  namespace: microservice
+spec:
+  type: NodePort
+  selector:
+    app: invoice-mysql
+  ports:
+    - port: 3306
+      targetPort: 3306
+      nodePort: 30007

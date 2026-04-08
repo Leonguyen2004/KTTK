@@ -1,0 +1,21 @@
+version: '3.8'
+services:
+  customer-db:
+    image: mysql:8.0
+    container_name: customer-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: customer_db
+    ports:
+      - "3310:3306"
+    volumes:
+      - customer-db-data:/var/lib/mysql
+    restart: always
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  customer-db-data:

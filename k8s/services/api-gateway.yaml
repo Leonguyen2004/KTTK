@@ -1,0 +1,68 @@
+# ============================================================
+# APIGateway — Deployment + NodePort Service
+# Expose ra ngoài qua NodePort 30080
+# ============================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  namespace: microservice
+  labels:
+    app: api-gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+    spec:
+      containers:
+        - name: api-gateway
+          image: api-gateway:latest
+          imagePullPolicy: Never          # dùng image local trong Minikube
+          ports:
+            - containerPort: 8080
+          env:
+            # Override Spring Cloud Gateway routes -> K8s internal DNS
+            - name: INVOICE_SERVICE_URI
+              value: http://invoice-service:8081
+            - name: ROOM_SERVICE_URI
+              value: http://room-contract-service:8082
+            - name: UTILITY_SERVICE_URI
+              value: http://utility-service:8083
+            - name: CUSTOMER_SERVICE_URI
+              value: http://customer-service:8084
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 60
+            periodSeconds: 15
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+  namespace: microservice
+spec:
+  type: NodePort
+  selector:
+    app: api-gateway
+  ports:
+    - port: 8080
+      targetPort: 8080
+      nodePort: 30080

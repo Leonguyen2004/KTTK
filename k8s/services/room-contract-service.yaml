@@ -1,0 +1,72 @@
+# ============================================================
+# RoomContractService — Deployment + ClusterIP Service
+# ============================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: room-contract-service
+  namespace: microservice
+  labels:
+    app: room-contract-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: room-contract-service
+  template:
+    metadata:
+      labels:
+        app: room-contract-service
+    spec:
+      initContainers:
+        - name: wait-for-mysql
+          image: busybox:1.36
+          command: ['sh', '-c', 'until nc -z room-contract-mysql 3306; do echo "Cho MySQL san sang..."; sleep 3; done']
+      containers:
+        - name: room-contract-service
+          image: room-contract-service:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8082
+          env:
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:mysql://room-contract-mysql:3306/room_contract_db?serverTimezone=Asia/Ho_Chi_Minh
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: mysql-username
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: mysql-root-password
+          readinessProbe:
+            tcpSocket:
+              port: 8082
+            initialDelaySeconds: 60
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8082
+            initialDelaySeconds: 90
+            periodSeconds: 15
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: room-contract-service
+  namespace: microservice
+spec:
+  selector:
+    app: room-contract-service
+  ports:
+    - port: 8082
+      targetPort: 8082

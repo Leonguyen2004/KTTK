@@ -1,0 +1,72 @@
+# ============================================================
+# UtilityService — Deployment + ClusterIP Service
+# ============================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: utility-service
+  namespace: microservice
+  labels:
+    app: utility-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: utility-service
+  template:
+    metadata:
+      labels:
+        app: utility-service
+    spec:
+      initContainers:
+        - name: wait-for-mysql
+          image: busybox:1.36
+          command: ['sh', '-c', 'until nc -z utility-mysql 3306; do echo "Cho MySQL san sang..."; sleep 3; done']
+      containers:
+        - name: utility-service
+          image: utility-service:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8083
+          env:
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:mysql://utility-mysql:3306/utility_db?serverTimezone=Asia/Ho_Chi_Minh
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: mysql-username
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: mysql-root-password
+          readinessProbe:
+            tcpSocket:
+              port: 8083
+            initialDelaySeconds: 60
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8083
+            initialDelaySeconds: 90
+            periodSeconds: 15
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: utility-service
+  namespace: microservice
+spec:
+  selector:
+    app: utility-service
+  ports:
+    - port: 8083
+      targetPort: 8083
